@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Places to Work</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a1a1c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Work Spots">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 32rem; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.3rem; margin-bottom: 0.2rem; }
+  .day { color: #777; margin-top: 0; font-size: 0.9rem; }
+  #list { margin-top: 1rem; }
+  .item { padding: 0.7rem 0; border-bottom: 1px solid #eee; }
+  .place { font-weight: 600; font-size: 1.05rem; }
+  .status { font-size: 0.9rem; color: #666; margin-top: 0.15rem; }
+  .open { color: #1a8a1a; }
+  .soon { color: #cc7a00; }
+  .closed { color: #b00; }
+</style>
+</head>
+<body>
+  <h1>Places to work — opening hours</h1>
+  <p class="day" id="today"></p>
+  <div id="list"></div>
+
+<script>
+// Hours indexed by day: 0=Sun ... 6=Sat. null = closed.
+// Times are [openMinutes, closeMinutes] from midnight.
+const t = (h, m) => h * 60 + (m || 0);
+const places = [
+  { name: "Black Cat Café", area: "Clarence Rd",
+    hours: [ [t(9),t(16)], [t(9),t(16)], null, null, [t(9),t(16)], [t(9),t(16)], [t(9),t(16)] ] },
+  { name: "119 Today Bread", area: "Lower Clapton Rd",
+    hours: [ [t(9),t(15)], [t(8),t(16)], [t(8),t(16)], [t(8),t(16)], [t(8),t(16)], [t(8),t(16)], [t(8),t(16)] ] },
+  { name: "The Castle Cinema", area: "Brooksby's Walk",
+    hours: [ [t(10),t(22)], [t(10),t(23)], [t(10),t(23)], [t(10),t(23)], [t(10),t(23)], [t(10),t(23)], [t(10),t(23)] ] },
+  { name: "Homerton Library", area: "Homerton High St",
+    hours: [ null, [t(10),t(20)], [t(10),t(20)], [t(13),t(18)], [t(10),t(20)], [t(10),t(18)], [t(10),t(17)] ] },
+  { name: "Clapton Library", area: "Northwold Rd",
+    hours: [ null, [t(10),t(20)], [t(10),t(20)], [t(13),t(18)], [t(10),t(20)], [t(10),t(18)], [t(10),t(17)] ] },
+  { name: "The Dialogue Café", area: "Upper Clapton Rd",
+    hours: [ [t(8),t(16,30)], [t(7,30),t(17)], [t(7,30),t(17)], [t(7,30),t(17)], [t(7,30),t(17)], [t(7,30),t(17)], [t(7,30),t(17)] ] },
+  { name: "Dorée & Co.", area: "Chatsworth Rd",
+    hours: [ [t(8),t(20,30)], [t(7,30),t(20,30)], [t(7,30),t(20,30)], [t(7,30),t(20,30)], [t(7,30),t(20,30)], [t(7,30),t(20,30)], [t(8),t(20,30)] ] },
+  { name: "Millfields Coffee", area: "Chatsworth Rd",
+    hours: [ [t(9),t(17)], [t(8,30),t(16,30)], [t(8,30),t(16,30)], [t(8,30),t(16,30)], [t(8,30),t(16,30)], [t(8,30),t(16,30)], [t(9),t(17)] ] },
+  { name: "Hackney Central Library", area: "Reading Ln",
+    hours: [ null, [t(9),t(20)], [t(9),t(20)], [t(9),t(20)], [t(9),t(20)], [t(9),t(18)], [t(9),t(17)] ] },
+];
+
+const fmt = (mins) => {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h + ":" + String(m).padStart(2, "0");
+};
+
+const now = new Date();
+const day = now.getDay();
+const nowMins = now.getHours() * 60 + now.getMinutes();
+
+const dayNames = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+document.getElementById("today").textContent =
+  dayNames[day] + ", " + now.getDate() + " " + monthNames[now.getMonth()] + " " + now.getFullYear();
+
+const dayShort = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+function fmtDuration(mins) {
+  const h = Math.floor(mins / 60), m = mins % 60;
+  if (h && m) return h + "h " + m + "m";
+  if (h) return h + "h";
+  return m + "m";
+}
+
+// Returns {minsUntil, text} for the next time a place opens.
+function nextOpen(p) {
+  const today = p.hours[day];
+  if (today && nowMins < today[0]) {
+    return { minsUntil: today[0] - nowMins, text: "Opens " + fmt(today[0]) };
+  }
+  for (let off = 1; off <= 7; off++) {
+    const d = (day + off) % 7;
+    const h = p.hours[d];
+    if (h) {
+      const when = off === 1 ? "tomorrow" : dayShort[d];
+      return { minsUntil: off * 1440 + h[0] - nowMins, text: "Opens " + when + " " + fmt(h[0]) };
+    }
+  }
+  return { minsUntil: Infinity, text: "Closed" };
+}
+
+// Build an item for each place with everything needed to sort and render.
+const items = places.map(p => {
+  const today = p.hours[day];
+  const isOpen = today && nowMins >= today[0] && nowMins < today[1];
+  if (isOpen) {
+    const minsLeft = today[1] - nowMins;
+    return {
+      name: p.name,
+      cls: minsLeft < 60 ? "soon" : "open",
+      status: "Closes in " + fmtDuration(minsLeft) + " at " + fmt(today[1]),
+      isOpen: true,
+      minsLeft: minsLeft,
+    };
+  }
+  const no = nextOpen(p);
+  return { name: p.name, cls: "closed", status: no.text, isOpen: false, minsUntil: no.minsUntil };
+});
+
+// Open places first (most time left at top), then closed by soonest to open.
+items.sort((a, b) => {
+  if (a.isOpen && b.isOpen) return b.minsLeft - a.minsLeft;
+  if (a.isOpen) return -1;
+  if (b.isOpen) return 1;
+  return a.minsUntil - b.minsUntil;
+});
+
+const list = document.getElementById("list");
+items.forEach(it => {
+  const div = document.createElement("div");
+  div.className = "item";
+  div.innerHTML =
+    '<div class="place ' + it.cls + '">' + it.name + '</div>' +
+    '<div class="status">' + it.status + '</div>';
+  list.appendChild(div);
+});
+</script>
+</body>
+</html>
